@@ -534,6 +534,152 @@
       .toast { bottom: 26px; }
     }
 
+
+    /* Entry Mode Switcher (Photo vs Manual) */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 800;
+      font-size: 13.5px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.16s ease;
+    }
+    .mode-btn:hover { background: var(--surface-subtle); color: var(--text); }
+    .mode-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(28, 120, 88, 0.22);
+    }
+
+    /* Manual Entry Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 600px) {
+      .form-grid-2 { grid-template-columns: 1fr 1fr; }
+    }
+    .field-label {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .cat-picker {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    @media (min-width: 560px) {
+      .cat-picker { grid-template-columns: repeat(4, 1fr); }
+    }
+    .cat-opt {
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+    .cat-opt:hover { border-color: var(--primary); color: var(--text); }
+    .cat-opt.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-ink);
+    }
+    .quick-days-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .manual-receipt {
+      margin-top: 14px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--primary-soft);
+      border: 1.5px solid #b7e4cf;
+      color: var(--primary-ink);
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    .manual-receipt.show { display: block; }
+
+    /* In-Page Edit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 24, 20, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(10, 20, 15, 0.25);
+      animation: fadeIn 0.18s ease;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-close {
+      border: none;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+    }
+    .modal-close:hover { background: var(--border); color: var(--text); }
+
     @media print {
       body * { visibility: hidden; }
       #printable-sticker, #printable-sticker * { visibility: visible; }
@@ -558,7 +704,7 @@
       </div>
 
       <nav class="desktop-nav" aria-label="主導覽">
-        <button class="nav-btn active" data-tab="camera" type="button">AI 拍照識別</button>
+        <button class="nav-btn active" data-tab="camera" type="button">拍照 / 建檔</button>
         <button class="nav-btn" data-tab="inventory" type="button">
           冰箱庫存 (<span id="nav-inv-count">0</span>)
         </button>
@@ -577,8 +723,19 @@
   </header>
 
   <main class="app-main">
-    <!-- TAB 1: TRUE AI VISION SNAP-TO-RECOGNIZE & AUTO-SAVE -->
+    <!-- TAB 1: AI VISION SNAP & MANUAL ENTRY -->
     <section class="tab-panel active" id="panel-camera">
+      <!-- Dual Entry Mode Switcher -->
+      <div class="mode-switch" role="tablist" aria-label="入庫方式切換">
+        <button id="mode-btn-photo" class="mode-btn active" type="button" data-entry-mode="photo" role="tab" aria-selected="true">
+          <span>📷</span><span>1. AI 拍照識別</span>
+        </button>
+        <button id="mode-btn-manual" class="mode-btn" type="button" data-entry-mode="manual" role="tab" aria-selected="false">
+          <span>✍️</span><span>2. 手動建檔</span>
+        </button>
+      </div>
+
+      <div id="entry-mode-photo">
       <!-- Camera & Dropzone Stage -->
       <div class="camera-stage" style="margin-bottom:14px;">
         <div class="camera-viewport" id="drop-viewport">
@@ -599,9 +756,9 @@
             <div style="width:56px; height:56px; margin:0 auto 10px; border-radius:18px; background:rgba(34,197,94,0.18); color:#4ade80; display:grid; place-items:center;">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             </div>
-            <h2 style="margin:0 0 6px; font-size:18px; font-weight:800;">拍下照片，AI 自動辨識 228 種食材並分析生食色澤新鮮度</h2>
+            <h2 style="margin:0 0 6px; font-size:18px; font-weight:800;">拍下照片，AI 自動辨識 <span class="js-food-count">640</span> 種食材並分析生食色澤新鮮度</h2>
             <p style="margin:0; font-size:12.5px; color:#b6c9bf;">
-              內建 <strong>MobileCLIP 深度學習視覺神經網路（228 種食材＋5 種非食材防呆）</strong>與 <strong>HSV 色彩空間生食新鮮度分析</strong>，拍照後自動入庫並依肉品/海鮮/葉菜色澤動態調整建議期限。
+              內建 <strong>MobileCLIP-S2 深度學習視覺神經網路（<span class="js-food-count">640</span> 種食材＋5 種非食材防呆）</strong>與 <strong>CIELAB 色度生食新鮮度分析</strong>，拍照後自動入庫並依肉品/海鮮/葉菜色澤動態調整建議期限。
             </p>
           </div>
         </div>
@@ -678,6 +835,9 @@
             <button id="btn-input-expiry" type="button" class="btn btn-primary btn-sm" title="手動輸入或點選日曆設定這項商品的有效日期">
               📅 輸入有效日期
             </button>
+            <button id="btn-edit-last" type="button" class="btn btn-sm" title="修改名稱、分類、數量、層架或日期">
+              ✏️ 編輯品項
+            </button>
             <button id="btn-receipt-remind" type="button" class="btn btn-soft btn-sm" title="將這項食材的到期提醒加入手機行事曆，關掉網頁也會自動通知">🔔 加到手機提醒</button>
             <button id="btn-goto-fridge" type="button" class="btn btn-soft btn-sm">前往冰箱庫存 →</button>
             <button id="btn-open-teach" type="button" class="btn btn-sm" style="display:none;">教 AI 記住此品項</button>
@@ -723,6 +883,126 @@
         </div>
         <div class="sample-photo-grid" id="sample-photo-grid"></div>
       </div>
+      </div><!-- /#entry-mode-photo -->
+
+      <!-- MODE 2: MANUAL ENTRY FORM (名稱、分類、數量與日期) -->
+      <div id="entry-mode-manual" style="display:none;">
+        <div class="card card-pad">
+          <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px; margin-bottom:14px;">
+            <div>
+              <h2 style="margin:0; font-size:17px; font-weight:800;">✍️ 手動建檔入庫</h2>
+              <p style="margin:3px 0 0; font-size:12.5px; color:var(--text-muted);">直接輸入食材名稱、分類、數量與日期即可存入冰箱庫存；輸入常見食材會自動帶入建議層架與保存天數。</p>
+            </div>
+          </div>
+
+          <form id="manual-entry-form" autocomplete="off">
+            <div class="form-grid" style="margin-bottom:12px;">
+              <div>
+                <label class="field-label" for="manual-name">食材名稱 <span style="color:var(--danger);">*</span></label>
+                <input id="manual-name" class="input" type="text" list="food-name-suggestions" placeholder="例如：義美全脂鮮乳、高麗菜、生鮭魚片、隔夜咖哩" required />
+                <datalist id="food-name-suggestions"></datalist>
+                <div id="manual-autofill-hint" class="field-hint" style="display:none; color:var(--primary-ink); font-weight:700;"></div>
+              </div>
+
+              <div>
+                <span class="field-label">分類 <span style="color:var(--danger);">*</span></span>
+                <div class="cat-picker" id="manual-cat-picker">
+                  <button type="button" class="cat-opt active" data-mcat="packaged">📦 包裝食品</button>
+                  <button type="button" class="cat-opt" data-mcat="produce">🥬 無包裝蔬果</button>
+                  <button type="button" class="cat-opt" data-mcat="raw">🥩 生食</button>
+                  <button type="button" class="cat-opt" data-mcat="cooked">🍱 熟食</button>
+                </div>
+                <input type="hidden" id="manual-category" value="packaged" />
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-2" style="margin-bottom:12px;">
+              <div>
+                <label class="field-label" for="manual-qty">數量與單位 <span style="color:var(--danger);">*</span></label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <div class="qty-stepper" style="padding:3px;">
+                    <button type="button" class="qty-btn" id="manual-qty-dec" aria-label="減少數量">−</button>
+                    <input id="manual-qty" type="number" min="1" max="99" value="1" style="width:46px; border:none; background:transparent; text-align:center; font-weight:800; font-size:14px; outline:none;" />
+                    <button type="button" class="qty-btn" id="manual-qty-inc" aria-label="增加數量">+</button>
+                  </div>
+                  <input id="manual-unit" class="input" type="text" list="unit-suggestions" value="份" placeholder="單位（份/瓶/盒）" style="flex:1;" />
+                  <datalist id="unit-suggestions">
+                    <option value="份"></option>
+                    <option value="瓶"></option>
+                    <option value="盒"></option>
+                    <option value="包"></option>
+                    <option value="顆"></option>
+                    <option value="把"></option>
+                    <option value="片"></option>
+                    <option value="條"></option>
+                    <option value="個"></option>
+                    <option value="杯"></option>
+                    <option value="罐"></option>
+                    <option value="袋"></option>
+                  </datalist>
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="manual-shelf">存放層架</label>
+                <select id="manual-shelf" class="input">
+                  <option value="upper">冷藏上層（熟食、鮮奶、飲料）</option>
+                  <option value="lower">冷藏下層（生肉、海鮮、雞蛋、豆腐）</option>
+                  <option value="crisper">蔬果保鮮室（蔬菜、菇類、水果）</option>
+                  <option value="freezer">冷凍層 (-18°C)（水餃、冰品、冷凍肉）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-2" style="margin-bottom:12px;">
+              <div>
+                <label class="field-label" for="manual-acquired">存入 / 購買日期</label>
+                <input id="manual-acquired" class="input" type="date" />
+              </div>
+
+              <div>
+                <label class="field-label" for="manual-expiry">有效 / 建議到期日 <span style="color:var(--danger);">*</span></label>
+                <input id="manual-expiry" class="input" type="date" required />
+                <div class="quick-days-row" id="manual-quick-days">
+                  <button type="button" class="btn btn-sm" data-mdays="2">+2 天</button>
+                  <button type="button" class="btn btn-sm" data-mdays="3">+3 天</button>
+                  <button type="button" class="btn btn-sm" data-mdays="5">+5 天</button>
+                  <button type="button" class="btn btn-sm" data-mdays="7">+7 天</button>
+                  <button type="button" class="btn btn-sm" data-mdays="14">+14 天</button>
+                  <button type="button" class="btn btn-sm" data-mdays="30">+30 天</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid form-grid-2" style="margin-bottom:14px;">
+              <div>
+                <label class="field-label" for="manual-note">備註（選填）</label>
+                <input id="manual-note" class="input" type="text" placeholder="例如：已開封、全家購入、先吃這盒" />
+              </div>
+              <div>
+                <label class="field-label" for="manual-photo-input">附上照片（選填，不附也會自動配圖示）</label>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <input id="manual-photo-input" class="input" type="file" accept="image/*" style="padding:6px 8px; font-size:12.5px;" />
+                  <img id="manual-photo-thumb" alt="預覽" style="display:none; width:40px; height:40px; border-radius:8px; object-fit:cover; border:1px solid var(--border); flex-shrink:0;" />
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <button id="btn-manual-submit" type="submit" class="btn btn-primary" style="padding:10px 20px; font-size:14px;">✓ 加入冰箱庫存</button>
+              <button id="btn-manual-reset" type="button" class="btn">清除重填</button>
+            </div>
+          </form>
+
+          <div class="manual-receipt" id="manual-receipt">
+            <div style="font-size:13.5px; font-weight:800;" id="manual-receipt-text"></div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:9px;">
+              <button id="btn-manual-goto-inv" type="button" class="btn btn-primary btn-sm">前往冰箱庫存查看 →</button>
+              <button id="btn-manual-remind" type="button" class="btn btn-sm" style="background:#fff;">🔔 加入手機行事曆提醒</button>
+            </div>
+          </div>
+        </div>
+      </div><!-- /#entry-mode-manual -->
     </section>
 
     <!-- TAB 2: INVENTORY & 4-SHELF FRIDGE MODEL -->
@@ -770,9 +1050,12 @@
             </div>
           </div>
 
-          <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px;">
-            <h2 id="list-heading" style="margin:0; font-size:16px; font-weight:800;">全部食材清單</h2>
-            <span id="list-count" style="font-size:12px; color:var(--text-muted);">共 0 項</span>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; align-items:baseline; gap:8px;">
+              <h2 id="list-heading" style="margin:0; font-size:16px; font-weight:800;">全部食材清單</h2>
+              <span id="list-count" style="font-size:12px; color:var(--text-muted);">共 0 項</span>
+            </div>
+            <button id="btn-inv-quick-manual" type="button" class="btn btn-soft btn-sm">＋ 手動建檔</button>
           </div>
           <div class="item-list" id="inventory-list"></div>
         </div>
@@ -877,7 +1160,7 @@
           <div class="card card-pad">
             <h2 style="margin:0 0 6px; font-size:15.5px; font-weight:800;">AI 視覺辨識引擎與開放式辨識設定</h2>
             <p style="margin:0 0 10px; font-size:12.5px; color:var(--text-muted); line-height:1.55;">
-              <strong>預設免金鑰模式：</strong>內建 Apple MobileCLIP-S2（可辨識 <span id="catalog-total-num">228</span> 種常見食材＋生食色澤新鮮度＋非食材防呆）。<br />
+              <strong>預設免金鑰模式：</strong>內建 Apple MobileCLIP-S2（可辨識 <span id="catalog-total-num">640</span> 種常見食材＋生食色澤新鮮度＋非食材防呆）。<br />
               <strong>升級開放式無上限辨識：</strong>貼上免費的 Gemini API Key 後，系統會自動切換成 <strong>Gemini 2.5 Flash 多模態視覺模型</strong>——連台灣超商特定品牌口味（如御飯糰口味、手搖飲品名、特色麵包與家常菜）與<strong>包裝印刷有效日期</strong>都能直接讀出來！（金鑰僅保存在您自己的瀏覽器，不會上傳外流）
             </p>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -890,7 +1173,7 @@
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:12px; font-weight:700; color:var(--primary); text-decoration:underline;">前往 Google AI Studio 免費領取 Key ↗</a>
             </div>
             <details style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
-              <summary style="cursor:pointer; font-size:12.5px; font-weight:800; color:var(--primary-ink);">展開查看免金鑰內建可辨識食材清單（共 228 種）</summary>
+              <summary style="cursor:pointer; font-size:12.5px; font-weight:800; color:var(--primary-ink);">展開查看免金鑰內建可辨識食材清單（共 <span class="js-food-count">640</span> 種）</summary>
               <div id="supported-foods-catalog" style="margin-top:8px; max-height:220px; overflow-y:auto; font-size:11.5px; line-height:1.7; color:var(--text-muted);"></div>
             </details>
           </div>
@@ -902,7 +1185,7 @@
   <nav class="mobile-nav" aria-label="手機導覽">
     <button class="mobile-nav-btn active" data-tab="camera" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-      <span>AI 拍照</span>
+      <span>拍照/建檔</span>
     </button>
     <button class="mobile-nav-btn" data-tab="inventory" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="5" y1="10" x2="19" y2="10"/></svg>
@@ -918,6 +1201,80 @@
       <span>QR 門牌</span>
     </button>
   </nav>
+
+  <!-- In-Page Edit Item Modal -->
+  <div class="modal-backdrop" id="edit-item-modal" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="edit-modal-title" style="margin:0; font-size:16.5px; font-weight:800;">✏️ 編輯食材資料</h2>
+        <button type="button" class="modal-close" id="btn-edit-close" aria-label="關閉">✕</button>
+      </div>
+      <form id="edit-item-form" autocomplete="off">
+        <input type="hidden" id="edit-item-id" />
+        <div class="form-grid" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="edit-name">食材名稱</label>
+            <input id="edit-name" class="input" type="text" list="food-name-suggestions" required />
+          </div>
+        </div>
+        <div class="form-grid form-grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="edit-category">分類</label>
+            <select id="edit-category" class="input">
+              <option value="packaged">包裝食品</option>
+              <option value="produce">無包裝蔬果</option>
+              <option value="raw">生食</option>
+              <option value="cooked">熟食</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="edit-shelf">存放層架</label>
+            <select id="edit-shelf" class="input">
+              <option value="upper">冷藏上層</option>
+              <option value="lower">冷藏下層</option>
+              <option value="crisper">蔬果保鮮室</option>
+              <option value="freezer">冷凍層 (-18°C)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid form-grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="edit-qty">數量</label>
+            <input id="edit-qty" class="input" type="number" min="1" max="99" required />
+          </div>
+          <div>
+            <label class="field-label" for="edit-unit">單位</label>
+            <input id="edit-unit" class="input" type="text" list="unit-suggestions" placeholder="份/瓶/盒" />
+          </div>
+        </div>
+        <div class="form-grid form-grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="field-label" for="edit-acquired">存入日期</label>
+            <input id="edit-acquired" class="input" type="date" />
+          </div>
+          <div>
+            <label class="field-label" for="edit-expiry">有效 / 建議到期日</label>
+            <input id="edit-expiry" class="input" type="date" required />
+            <div class="quick-days-row" id="edit-quick-days">
+              <button type="button" class="btn btn-sm" data-edays="3">+3 天</button>
+              <button type="button" class="btn btn-sm" data-edays="7">+7 天</button>
+              <button type="button" class="btn btn-sm" data-edays="14">+14 天</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:14px;">
+          <div>
+            <label class="field-label" for="edit-note">備註</label>
+            <input id="edit-note" class="input" type="text" placeholder="保存建議或備註" />
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn" id="btn-edit-cancel">取消</button>
+          <button type="submit" class="btn btn-primary">✓ 儲存變更</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1729,7 +2086,7 @@
             }),
           });
           if (res.status === 400 || res.status === 403) {
-            toast('Gemini API Key 無效或無權限，已暫時改用內建 228 類視覺模型');
+            toast(`Gemini API Key 無效或無權限，已暫時改用內建 ${CLIP_BUNDLE.foodCount || 640} 類視覺模型`);
             return null;
           }
           if (!res.ok) continue;
@@ -2063,6 +2420,7 @@
             $('rec-expiry-picker').style.display = 'block';
             $('rec-conf').textContent = 'OCR 精準讀取';
             $('btn-input-expiry').style.display = 'inline-flex';
+            $('btn-edit-last').style.display = 'inline-flex';
             $('expiry-input-box').style.display = 'none';
             $('btn-undo-last').style.display = 'inline-flex';
             $('btn-receipt-remind').style.display = 'inline-flex';
@@ -2093,6 +2451,7 @@
           $('rec-specs').style.display = 'none';
           $('rec-freshness-panel').classList.remove('show');
           $('btn-input-expiry').style.display = 'none';
+          $('btn-edit-last').style.display = 'none';
           $('expiry-input-box').style.display = 'none';
           $('btn-undo-last').style.display = 'none';
           $('btn-receipt-remind').style.display = 'none';
@@ -2189,6 +2548,7 @@
         $('rec-expiry-picker').style.display = 'block';
         $('rec-conf').textContent = `${newItem.confidence}%`;
         $('btn-input-expiry').style.display = 'inline-flex';
+        $('btn-edit-last').style.display = 'inline-flex';
         $('expiry-input-box').style.display = 'none';
         $('manual-expiry-date').value = newItem.expiryDate;
         $('manual-expiry-text').value = '';
@@ -2447,6 +2807,7 @@
               <button class="qty-btn" type="button" data-act="inc" data-id="${esc(it.id)}">+</button>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button class="btn btn-sm" type="button" data-act="edit" data-id="${esc(it.id)}" title="編輯名稱、分類、數量與日期">✏️ 編輯</button>
               <button class="btn btn-sm" type="button" data-act="remind" data-id="${esc(it.id)}" title="加入手機行事曆到期通知">🔔 提醒</button>
               <button class="btn btn-soft btn-sm" type="button" data-act="consume" data-id="${esc(it.id)}">✓ 已吃完</button>
               <button class="btn btn-ghost-danger btn-sm" type="button" data-act="del" data-id="${esc(it.id)}">刪除</button>
@@ -2500,7 +2861,7 @@
       $('list-count').textContent = `共 ${filtered.length} 項`;
       $('inventory-list').innerHTML = filtered.length
         ? filtered.map(renderItemCard).join('')
-        : `<div class="card card-pad" style="text-align:center; color:var(--text-muted); font-size:13px;">此分類目前沒有食材，切回「AI 拍照識別」拍一張照片即可自動辨識入庫！</div>`;
+        : `<div class="card card-pad" style="text-align:center; color:var(--text-muted); font-size:13px;">此分類目前沒有食材，切回「拍照 / 建檔」拍照或手動建檔即可入庫！</div>`;
 
       const urgent = items.filter(i => diffDays(i.expiryDate) <= 3).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
       $('priority-summary').textContent = urgent.length ? `共 ${urgent.length} 項需優先處理` : '全部都在安全期限內';
@@ -2550,6 +2911,7 @@
       const customNum = loadCustomPrototypes().length;
       const modelLabel = CLIP_BUNDLE.model && CLIP_BUNDLE.model.includes('s2') ? 'MobileCLIP-S2' : 'MobileCLIP';
       $('catalog-total-num').textContent = foodNum;
+      document.querySelectorAll('.js-food-count').forEach(el => { el.textContent = foodNum; });
       $('engine-pill-text').textContent = hasKey ? 'Gemini 2.5 開放辨識' : `${modelLabel} 就緒`;
       $('engine-detail-status').textContent = hasKey
         ? `✓ 已啟用開放式無上限模式：Gemini 2.5 Flash（可辨識品牌/口味/印刷效期）＋ 內建 ${modelLabel} 備援`
@@ -2824,6 +3186,7 @@
       $('rec-save-status').style.color = 'var(--text-muted)';
       $('rec-save-status').textContent = '已撤銷此筆自動存入';
       $('btn-input-expiry').style.display = 'none';
+      $('btn-edit-last').style.display = 'none';
       $('expiry-input-box').style.display = 'none';
       $('btn-undo-last').style.display = 'none';
       $('btn-receipt-remind').style.display = 'none';
@@ -2862,6 +3225,10 @@
       const btn = e.target.closest('button[data-act]'); if (!btn) return;
       const idx = items.findIndex(x => x.id === btn.dataset.id); if (idx === -1) return;
       const it = items[idx], act = btn.dataset.act;
+      if (act === 'edit') {
+        openEditModal(it.id);
+        return;
+      }
       if (act === 'remind') {
         downloadCalendarReminders([it], `ai-fridge-${it.name.replace(/[^\w\u4e00-\u9fff]+/g, '')}.ics`);
         return;
@@ -3100,7 +3467,7 @@
 
     function checkDailyAutoNotification() {
       if (!notifyCfg.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-      const todayKey = todayStr();
+      const todayKey = dateOffset(0);
       if (localStorage.getItem(NOTIFY_DAY_KEY) === todayKey) return;
       const urgentNow = items.filter(i => diffDays(i.expiryDate) <= notifyCfg.days);
       if (!urgentNow.length) return;
@@ -3157,7 +3524,7 @@
       if (val) localStorage.setItem('ai_fridge_gemini_key', val);
       else localStorage.removeItem('ai_fridge_gemini_key');
       updateEngineDetail();
-      toast(val ? '已儲存 Gemini API Key，自動切換為開放式無上限辨識！' : '已清除金鑰，切回內建 228 種食材免金鑰引擎');
+      toast(val ? '已儲存 Gemini API Key，自動切換為開放式無上限辨識！' : `已清除金鑰，切回內建 ${CLIP_BUNDLE.foodCount || 640} 種食材免金鑰引擎`);
     });
     $('btn-test-key').addEventListener('click', async () => {
       const val = $('gemini-key-input').value.trim() || (localStorage.getItem('ai_fridge_gemini_key') || '').trim();
@@ -3185,6 +3552,292 @@
         $('btn-test-key').textContent = '測試連線';
       }
     });
+
+
+    /* =========================================================================
+       8. MANUAL ENTRY MODE & IN-PAGE ITEM EDIT MODAL
+       ========================================================================= */
+    let entryMode = 'photo';
+    let manualPhotoDataUrl = '';
+    let lastManualSavedId = null;
+    let manualShelfTouched = false;
+
+    function buildCategoryFallbackSvg(category) {
+      const map = {
+        packaged: { bg: '#eaf1fc', fg: '#2260bf', icon: '📦', label: '包裝食品' },
+        produce:  { bg: '#e5f4ed', fg: '#0f4632', icon: '🥬', label: '蔬果' },
+        raw:      { bg: '#fdeeed', fg: '#c93b34', icon: '🥩', label: '生食' },
+        cooked:   { bg: '#fef0e6', fg: '#c75f12', icon: '🍱', label: '熟食' },
+      };
+      const m = map[category] || map.packaged;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><rect width="160" height="160" rx="24" fill="${m.bg}"/><text x="80" y="88" font-size="56" text-anchor="middle">${m.icon}</text><text x="80" y="128" font-family="sans-serif" font-size="18" font-weight="700" fill="${m.fg}" text-anchor="middle">${m.label}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function switchEntryMode(mode) {
+      entryMode = mode === 'manual' ? 'manual' : 'photo';
+      if (entryMode === 'manual') stopLiveCamera();
+      $('entry-mode-photo').style.display = entryMode === 'photo' ? 'block' : 'none';
+      $('entry-mode-manual').style.display = entryMode === 'manual' ? 'block' : 'none';
+      document.querySelectorAll('[data-entry-mode]').forEach(btn => {
+        const isActive = btn.dataset.entryMode === entryMode;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      if (entryMode === 'manual') {
+        if (!$('manual-acquired').value) $('manual-acquired').value = dateOffset(0);
+        if (!$('manual-expiry').value) $('manual-expiry').value = dateOffset(7);
+      }
+    }
+
+    function setManualCategory(cat, syncShelf = false) {
+      if (!CATEGORIES[cat]) return;
+      $('manual-category').value = cat;
+      document.querySelectorAll('#manual-cat-picker .cat-opt').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mcat === cat);
+      });
+      if (syncShelf && !manualShelfTouched) {
+        const defaultShelf = { packaged: 'upper', produce: 'crisper', raw: 'lower', cooked: 'upper' }[cat] || 'upper';
+        $('manual-shelf').value = defaultShelf;
+      }
+    }
+
+    function resetManualForm(keepReceipt = false) {
+      $('manual-name').value = '';
+      $('manual-qty').value = '1';
+      $('manual-unit').value = '份';
+      $('manual-acquired').value = dateOffset(0);
+      $('manual-expiry').value = dateOffset(7);
+      $('manual-note').value = '';
+      $('manual-photo-input').value = '';
+      $('manual-photo-thumb').style.display = 'none';
+      $('manual-autofill-hint').style.display = 'none';
+      manualPhotoDataUrl = '';
+      manualShelfTouched = false;
+      setManualCategory('packaged', true);
+      if (!keepReceipt) $('manual-receipt').classList.remove('show');
+    }
+
+    // Populate datalist with all 640 food classes for instant manual autocomplete
+    (function populateFoodSuggestions() {
+      const dl = $('food-name-suggestions');
+      if (!dl) return;
+      const seen = new Set();
+      const opts = [];
+      for (const c of CLIP_BUNDLE.classes) {
+        if (c.isNonFood || !c.name || seen.has(c.name)) continue;
+        seen.add(c.name);
+        opts.push(`<option value="${esc(c.name)}"></option>`);
+      }
+      dl.innerHTML = opts.join('');
+    })();
+
+    document.querySelectorAll('[data-entry-mode]').forEach(btn => {
+      btn.addEventListener('click', () => switchEntryMode(btn.dataset.entryMode));
+    });
+
+    $('btn-inv-quick-manual').addEventListener('click', () => {
+      switchTab('camera');
+      switchEntryMode('manual');
+      setTimeout(() => $('manual-name').focus(), 80);
+    });
+
+    $('manual-cat-picker').addEventListener('click', e => {
+      const btn = e.target.closest('[data-mcat]');
+      if (!btn) return;
+      setManualCategory(btn.dataset.mcat, true);
+    });
+
+    $('manual-shelf').addEventListener('change', () => { manualShelfTouched = true; });
+
+    $('manual-qty-dec').addEventListener('click', () => {
+      const cur = Math.max(1, Number($('manual-qty').value) || 1);
+      $('manual-qty').value = String(Math.max(1, cur - 1));
+    });
+    $('manual-qty-inc').addEventListener('click', () => {
+      const cur = Math.max(1, Number($('manual-qty').value) || 1);
+      $('manual-qty').value = String(Math.min(99, cur + 1));
+    });
+
+    $('manual-quick-days').addEventListener('click', e => {
+      const btn = e.target.closest('[data-mdays]');
+      if (!btn) return;
+      const days = Number(btn.dataset.mdays);
+      if (!days) return;
+      $('manual-expiry').value = dateOffset(days);
+    });
+
+    // Auto-fill smart defaults when user picks/types a known food name
+    $('manual-name').addEventListener('input', () => {
+      const val = $('manual-name').value.trim();
+      const hint = $('manual-autofill-hint');
+      if (!val) { hint.style.display = 'none'; return; }
+      const hit = CLIP_BUNDLE.classes.find(c => !c.isNonFood && c.name === val);
+      if (!hit) { hint.style.display = 'none'; return; }
+      setManualCategory(hit.category || 'packaged', false);
+      $('manual-shelf').value = hit.shelf || 'upper';
+      manualShelfTouched = false;
+      if (hit.unit) $('manual-unit').value = hit.unit;
+      if (hit.days) $('manual-expiry').value = dateOffset(hit.days);
+      if (hit.note && !$('manual-note').value.trim()) $('manual-note').value = hit.note;
+      hint.textContent = `✓ 已自動套用建議：${(CATEGORIES[hit.category] || CATEGORIES.packaged).label}｜${shelfName(hit.shelf)}｜建議保存 +${hit.days} 天（仍可自由調整）`;
+      hint.style.display = 'block';
+    });
+
+    $('manual-photo-input').addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (!file || !file.type.startsWith('image/')) {
+        manualPhotoDataUrl = '';
+        $('manual-photo-thumb').style.display = 'none';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const { dataUrl } = compressImageElement(img, 420);
+          manualPhotoDataUrl = dataUrl;
+          $('manual-photo-thumb').src = dataUrl;
+          $('manual-photo-thumb').style.display = 'block';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    $('btn-manual-reset').addEventListener('click', () => {
+      resetManualForm(false);
+      $('manual-name').focus();
+    });
+
+    $('manual-entry-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = $('manual-name').value.trim();
+      const category = $('manual-category').value || 'packaged';
+      const shelf = $('manual-shelf').value || 'upper';
+      const qty = Math.max(1, Math.min(99, Number($('manual-qty').value) || 1));
+      const unit = $('manual-unit').value.trim() || '份';
+      const acquiredDate = $('manual-acquired').value || dateOffset(0);
+      const expiryDate = $('manual-expiry').value;
+      const note = $('manual-note').value.trim();
+
+      if (!name) { toast('請輸入食材名稱'); $('manual-name').focus(); return; }
+      if (!expiryDate) { toast('請選擇有效 / 建議到期日'); $('manual-expiry').focus(); return; }
+
+      const newItem = {
+        id: 'manual-' + Date.now(),
+        name,
+        category: CATEGORIES[category] ? category : 'packaged',
+        shelf: SHELVES.some(s => s.id === shelf) ? shelf : 'upper',
+        qty,
+        unit,
+        acquiredDate,
+        expiryDate,
+        confidence: null,
+        note: note || '手動建檔入庫',
+        photo: manualPhotoDataUrl || buildCategoryFallbackSvg(category),
+        freshness: null,
+      };
+      items.unshift(newItem);
+      lastManualSavedId = newItem.id;
+      persist();
+      renderAll();
+
+      const catLabel = (CATEGORIES[newItem.category] || CATEGORIES.packaged).label;
+      $('manual-receipt-text').textContent = `✓ 已手動建檔「${newItem.name}」（${catLabel}・${newItem.qty} ${newItem.unit}・${shelfName(newItem.shelf)}・到期 ${newItem.expiryDate}）`;
+      $('manual-receipt').classList.add('show');
+      resetManualForm(true);
+      toast(`✓ 已將「${newItem.name}」加入${shelfName(newItem.shelf)}！`);
+    });
+
+    $('btn-manual-goto-inv').addEventListener('click', () => switchTab('inventory'));
+    $('btn-manual-remind').addEventListener('click', () => {
+      if (!lastManualSavedId) return;
+      const it = items.find(x => x.id === lastManualSavedId);
+      if (it) downloadCalendarReminders([it], `ai-fridge-${it.name.replace(/[^\w\u4e00-\u9fff]+/g, '')}.ics`);
+    });
+
+    // In-Page Edit Item Modal
+    function openEditModal(itemId) {
+      const it = items.find(x => x.id === itemId);
+      if (!it) return;
+      $('edit-item-id').value = it.id;
+      $('edit-name').value = it.name || '';
+      $('edit-category').value = CATEGORIES[it.category] ? it.category : 'packaged';
+      $('edit-shelf').value = SHELVES.some(s => s.id === it.shelf) ? it.shelf : 'upper';
+      $('edit-qty').value = String(it.qty || 1);
+      $('edit-unit').value = it.unit || '份';
+      $('edit-acquired').value = it.acquiredDate || dateOffset(0);
+      $('edit-expiry').value = it.expiryDate || dateOffset(7);
+      $('edit-note').value = it.note || '';
+      $('edit-item-modal').classList.add('open');
+      setTimeout(() => $('edit-name').focus(), 50);
+    }
+
+    function closeEditModal() {
+      $('edit-item-modal').classList.remove('open');
+    }
+
+    $('btn-edit-last').addEventListener('click', () => {
+      if (lastAutoSavedId) openEditModal(lastAutoSavedId);
+    });
+    $('btn-edit-close').addEventListener('click', closeEditModal);
+    $('btn-edit-cancel').addEventListener('click', closeEditModal);
+    $('edit-item-modal').addEventListener('click', e => {
+      if (e.target === $('edit-item-modal')) closeEditModal();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && $('edit-item-modal').classList.contains('open')) closeEditModal();
+    });
+    $('edit-quick-days').addEventListener('click', e => {
+      const btn = e.target.closest('[data-edays]');
+      if (!btn) return;
+      const d = Number(btn.dataset.edays);
+      if (d) $('edit-expiry').value = dateOffset(d);
+    });
+
+    $('edit-item-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = $('edit-item-id').value;
+      const it = items.find(x => x.id === id);
+      if (!it) { closeEditModal(); return; }
+      const name = $('edit-name').value.trim();
+      const expiryDate = $('edit-expiry').value;
+      if (!name || !expiryDate) { toast('請填寫名稱與到期日期'); return; }
+
+      it.name = name;
+      it.category = $('edit-category').value || it.category;
+      it.shelf = $('edit-shelf').value || it.shelf;
+      it.qty = Math.max(1, Math.min(99, Number($('edit-qty').value) || 1));
+      it.unit = $('edit-unit').value.trim() || '份';
+      it.acquiredDate = $('edit-acquired').value || it.acquiredDate;
+      it.expiryDate = expiryDate;
+      it.note = $('edit-note').value.trim();
+      if (typeof it.photo === 'string' && it.photo.startsWith('data:image/svg+xml')) {
+        it.photo = buildCategoryFallbackSvg(it.category);
+      }
+
+      persist();
+      renderAll();
+
+      // Sync AI receipt if editing the most recently scanned item
+      if (id === lastAutoSavedId && $('ai-receipt').classList.contains('show')) {
+        const catMeta = CATEGORIES[it.category] || CATEGORIES.packaged;
+        $('rec-title').textContent = it.name;
+        $('rec-advice').textContent = it.note;
+        $('rec-cat').textContent = catMeta.label;
+        $('rec-shelf').textContent = shelfName(it.shelf);
+        $('rec-expiry').textContent = `${it.expiryDate}（✓ 已手動編輯）`;
+        $('rec-expiry-picker').value = it.expiryDate;
+      }
+
+      closeEditModal();
+      toast(`✓ 已更新「${it.name}」的資料`);
+    });
+
+    // Initialize manual form default dates
+    $('manual-acquired').value = dateOffset(0);
+    $('manual-expiry').value = dateOffset(7);
 
     // Background pre-warm check: if static hosting, gently pre-load browser MobileCLIP in idle time
     updateNotifyUI();
