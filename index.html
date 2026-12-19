@@ -715,9 +715,15 @@
         <button class="nav-btn" data-tab="qr" type="button">QR 門牌</button>
       </nav>
 
-      <div class="ai-engine-pill" id="engine-pill" title="內建 Apple MobileCLIP-S2 視覺神經網路">
-        <span class="pulse-dot"></span>
-        <span id="engine-pill-text">AI 視覺引擎就緒</span>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+        <div class="ai-engine-pill" id="cloud-sync-pill" title="Firebase Firestore 即時雲端同步狀態" style="background:#e6f6f3; color:#0f4c45; border:1px solid #99e2d8;">
+          <span class="pulse-dot" id="cloud-sync-dot" style="background:#f59e0b;"></span>
+          <span id="cloud-sync-text">雲端連線中</span>
+        </div>
+        <div class="ai-engine-pill" id="engine-pill" title="內建 Apple MobileCLIP-S2 視覺神經網路">
+          <span class="pulse-dot"></span>
+          <span id="engine-pill-text">AI 視覺引擎就緒</span>
+        </div>
       </div>
     </div>
   </header>
@@ -2359,7 +2365,7 @@
     let liveStream = null;
     let isRecognizing = false;
 
-    function persist() {
+    function persist(skipCloud = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
         localStorage.setItem(SAVED_KEY, String(savedCount));
@@ -2369,7 +2375,26 @@
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e2) {}
         }
       }
+      if (!skipCloud && window.__fridgeCloudSync) {
+        window.__fridgeCloudSync.push(items, savedCount);
+      }
     }
+
+    // Bridge for Firebase Firestore module script
+    window.__fridgeState = {
+      getItems: () => items,
+      getSavedCount: () => savedCount,
+      applyRemote: (remoteItems, remoteSaved) => {
+        if (Array.isArray(remoteItems)) {
+          items = remoteItems;
+        }
+        if (typeof remoteSaved === 'number' && Number.isFinite(remoteSaved)) {
+          savedCount = remoteSaved;
+        }
+        persist(true);
+        if (typeof renderAll === 'function') renderAll();
+      }
+    };
 
     let toastTimer = null;
     function toast(msg) {
@@ -4008,6 +4033,183 @@
       serverApiAvailable = false;
       // Load MobileCLIP-S2 strictly on-demand when user takes/uploads a photo (prevents OOM crashes on open).
     }, 600);
+  </script>
+
+  <!-- Firebase Firestore 即時雲端同步（同一張 QR Code 全家共用即時更新） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCEB-7lUolFL9KTbfV2u8bpY3W0wR0020c",
+      authDomain: "ai-smart-fridge-7d963.firebaseapp.com",
+      projectId: "ai-smart-fridge-7d963",
+      storageBucket: "ai-smart-fridge-7d963.firebasestorage.app",
+      messagingSenderId: "345751918047",
+      appId: "1:345751918047:web:8cdf5d71ffa00b7ee4a06a",
+      measurementId: "G-M5GYCJSQVY"
+    };
+
+    const setStatus = (text, color) => {
+      const txtEl = document.getElementById('cloud-sync-text');
+      const dotEl = document.getElementById('cloud-sync-dot');
+      if (txtEl) txtEl.textContent = text;
+      if (dotEl && color) dotEl.style.background = color;
+    };
+
+    // Determine fridge room from URL ?fridge=xxx, defaulting to 'default'
+    const fridgeId = (() => {
+      try {
+        const p = new URLSearchParams(window.location.search).get('fridge');
+        const cleaned = String(p || 'default').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+        return cleaned || 'default';
+      } catch {
+        return 'default';
+      }
+    })();
+
+    const sanitizeForFirestore = (it) => {
+      const copy = {};
+      for (const [k, v] of Object.entries(it || {})) {
+        if (v === undefined) continue;
+        // Guard against exceeding Firestore 1 MiB document limit with large base64 photos
+        if ((k === 'photo' || k === 'image' || k === 'thumb') && typeof v === 'string' && v.length > 45000) {
+          continue;
+        }
+        copy[k] = v;
+      }
+      copy.updatedAt = Date.now();
+      return copy;
+    };
+
+    const hashItem = (it) => {
+      try {
+        const { updatedAt, ...rest } = it || {};
+        return JSON.stringify(rest);
+      } catch {
+        return '';
+      }
+    };
+
+    let db = null;
+    let ready = false;
+    const syncedHashes = new Map();
+    let lastSyncedSaved = null;
+
+    async function pushToCloud(list, savedCountVal) {
+      if (!db || !ready) return;
+      const colRef = collection(db, 'fridges', fridgeId, 'items');
+      const nextIds = new Set();
+      const tasks = [];
+
+      for (const raw of (Array.isArray(list) ? list : [])) {
+        if (!raw || !raw.id) continue;
+        const id = String(raw.id);
+        nextIds.add(id);
+        const h = hashItem(raw);
+        if (syncedHashes.get(id) !== h) {
+          const payload = sanitizeForFirestore(raw);
+          syncedHashes.set(id, h);
+          tasks.push(setDoc(doc(colRef, id), payload, { merge: true }).catch(err => {
+            console.warn('[CloudSync] setDoc error:', err);
+          }));
+        }
+      }
+
+      for (const oldId of Array.from(syncedHashes.keys())) {
+        if (!nextIds.has(oldId)) {
+          syncedHashes.delete(oldId);
+          tasks.push(deleteDoc(doc(colRef, oldId)).catch(err => {
+            console.warn('[CloudSync] deleteDoc error:', err);
+          }));
+        }
+      }
+
+      if (typeof savedCountVal === 'number' && savedCountVal !== lastSyncedSaved) {
+        lastSyncedSaved = savedCountVal;
+        tasks.push(setDoc(doc(db, 'fridges', fridgeId), {
+          savedCount: savedCountVal,
+          updatedAt: serverTimestamp()
+        }, { merge: true }).catch(err => {
+          console.warn('[CloudSync] meta error:', err);
+        }));
+      }
+
+      if (tasks.length) {
+        setStatus('同步中…', '#f59e0b');
+        await Promise.all(tasks);
+        setStatus('雲端已同步', '#10b981');
+      }
+    }
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+
+      window.__fridgeCloudSync = {
+        fridgeId,
+        push: pushToCloud
+      };
+
+      const colRef = collection(db, 'fridges', fridgeId, 'items');
+      let initialSnapshotHandled = false;
+
+      onSnapshot(colRef, (snap) => {
+        const remoteItems = [];
+        const nextHashes = new Map();
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (!d) return;
+          if (!d.id) d.id = docSnap.id;
+          remoteItems.push(d);
+          nextHashes.set(String(d.id), hashItem(d));
+        });
+
+        // Sort newest first by updatedAt or expiryDate
+        remoteItems.sort((a, b) => (Number(b.updatedAt || 0) - Number(a.updatedAt || 0)));
+
+        // If cloud is empty on first load but local has user items, upload local items once
+        if (!initialSnapshotHandled) {
+          initialSnapshotHandled = true;
+          ready = true;
+          const localItems = window.__fridgeState ? window.__fridgeState.getItems() : [];
+          if (remoteItems.length === 0 && localItems.length > 0) {
+            setStatus('雲端已連線', '#10b981');
+            pushToCloud(localItems, window.__fridgeState.getSavedCount());
+            return;
+          }
+        }
+
+        syncedHashes.clear();
+        for (const [k, v] of nextHashes.entries()) syncedHashes.set(k, v);
+        ready = true;
+
+        if (window.__fridgeState) {
+          window.__fridgeState.applyRemote(remoteItems, undefined);
+        }
+        setStatus('雲端已同步', '#10b981');
+      }, (err) => {
+        console.warn('[CloudSync] snapshot error:', err);
+        setStatus('離線模式', '#ef4444');
+      });
+
+      onSnapshot(doc(db, 'fridges', fridgeId), (metaSnap) => {
+        if (metaSnap.exists()) {
+          const meta = metaSnap.data();
+          if (typeof meta.savedCount === 'number' && meta.savedCount !== lastSyncedSaved) {
+            lastSyncedSaved = meta.savedCount;
+            if (window.__fridgeState) {
+              window.__fridgeState.applyRemote(undefined, meta.savedCount);
+            }
+          }
+        }
+      }, () => {});
+    } catch (err) {
+      console.warn('[CloudSync] init failed:', err);
+      setStatus('離線模式', '#ef4444');
+    }
   </script>
 </body>
 </html>
