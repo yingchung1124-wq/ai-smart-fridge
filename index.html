@@ -1179,7 +1179,7 @@
             <h2 style="margin:0 0 6px; font-size:15.5px; font-weight:800;">AI 視覺辨識引擎與開放式辨識設定</h2>
             <p style="margin:0 0 10px; font-size:12.5px; color:var(--text-muted); line-height:1.55;">
               <strong>預設免金鑰模式：</strong>內建 Apple MobileCLIP-S2（可辨識 <span id="catalog-total-num">640</span> 種常見食材＋生食色澤新鮮度＋非食材防呆）。<br />
-              <strong>升級開放式無上限辨識：</strong>貼上免費的 Gemini API Key 後，系統會自動切換成 <strong>Gemini 2.5 Flash 多模態視覺模型</strong>——連台灣超商特定品牌口味（如御飯糰口味、手搖飲品名、特色麵包與家常菜）與<strong>包裝印刷有效日期</strong>都能直接讀出來！（金鑰僅保存在您自己的瀏覽器，不會上傳外流）
+              <strong>升級開放式無上限辨識：</strong>貼上免費的 Gemini API Key 後，系統會自動切換成 <strong>Gemini 3.5 Flash-Lite 多模態視覺模型</strong>——連台灣超商特定品牌口味（如御飯糰口味、手搖飲品名、特色麵包與家常菜）與<strong>包裝印刷有效日期</strong>都能直接讀出來！（金鑰僅保存在您自己的瀏覽器，不會上傳外流）
             </p>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
               <input id="gemini-key-input" class="input" style="flex:1; min-width:180px;" type="password" placeholder="貼上 AIza... 開頭的免費 Gemini API Key" />
@@ -1523,7 +1523,7 @@
 
     /* =========================================================================
        3. REAL AI VISION RECOGNITION ENGINE
-          - Tier 1: Optional Gemini 2.5 Flash Multimodal Vision (if key saved)
+          - Tier 1: Optional Gemini 3.5 Flash-Lite Multimodal Vision (if key saved)
           - Tier 2: Instant Local Neural Endpoint (/api/recognize when on dev server)
           - Tier 3: In-Browser MobileCLIP-S2 Neural Network via Transformers.js (100% static/serverless!)
        ========================================================================= */
@@ -2087,7 +2087,7 @@
     }
 
     const GEMINI_PROXY_URL = 'https://fridge-ai-proxy.yingchung1124.workers.dev/';
-    function buildGeminiEndpoint(modelName = 'gemini-2.5-flash', overrideKey = '') {
+    function buildGeminiEndpoint(modelName = 'gemini-3.5-flash-lite', overrideKey = '') {
       const key = (overrideKey || localStorage.getItem('ai_fridge_gemini_key') || '').trim();
       if (key) {
         return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
@@ -2096,21 +2096,22 @@
     }
 
     async function tryGeminiVisionApi(dataUrl, onStatus) {
-      if (onStatus) onStatus('Gemini 2.5 Flash 多模態視覺正在辨識品牌、品項與有效期限...');
+      if (onStatus) onStatus('步驟 1：Gemini 3.5 優先讀取包裝商品名稱與有效期限...');
       const base64 = dataUrl.split(',')[1];
       const todayStr = dateOffset(0);
       const prompt = [
         `今天日期是 ${todayStr}。請仔細辨識這張照片中的物品（使用台灣繁體中文）。`,
         '1. 若照片是「特寫包裝上的有效日期 / 保存期限 / 賞味期限印字」（看不太出整樣食物，但清楚看得到保存日期），請回傳 {"isNonFood":false,"isExpiryLabelOnly":true,"name":"包裝食品（已讀保存期限）","printedExpiryDate":"YYYY-MM-DD","category":"packaged","shelf":"upper","days":7,"unit":"份","note":"已讀取包裝印刷保存期限"}（若有製造日與有效日請挑較晚的有效日；民國年如115請加1911轉成2026）。',
         '2. 若不是食物、飲品，也沒有任何食品有效日期，請回傳 {"isNonFood":true,"name":"畫面物品繁體中文名稱"}。',
-        '3. 若是食材、包裝食品、台灣超商商品（如 7-ELEVEN/全家御飯糰口味、鮮乳品牌、手搖飲品名、麵包、零食）或家常熟食：',
-        '   - name 請盡可能精確寫出看到的「品牌＋口味＋品名」（例如「7-ELEVEN 鮭魚鮪魚御飯糰」、「義美全脂鮮乳」、「蒜香起司軟法麵包」）。',
+        '3. 若是食材、包裝食品、台灣超商商品（如麥香奶茶、義美鮮乳、御飯糰、手搖飲、麵包、零食）或家常熟食，請嚴格遵守兩階段判斷：',
+        '   - 【優先讀商品名稱】只要包裝、瓶身或標籤上有印商品名稱文字，務必先直接讀出包裝上的完整商品名稱填入 name（例如看到盒身寫著「麥香 奶茶」就直接回傳「麥香奶茶」，看到「義美全脂鮮乳」就回傳「義美全脂鮮乳」，看到「7-ELEVEN 鮭魚鮪魚御飯糰」就回傳該品名），不可忽略包裝文字而誤猜成其他飲料或食物。',
+        '   - 【無文字才外觀判斷】若畫面沒有包裝文字、或文字模糊無法辨識（例如散裝蔬果、生肉、海鮮、自煮家常菜），才依食物外觀、色澤與紋理判斷最準確的台灣常見食材名稱。',
         '   - 若包裝上清楚看得到印刷的「有效日期 / 賞味期限 / 此日期前最佳」，請換算成西元 YYYY-MM-DD（民國年如 115 請加 1911 轉成 2026）填入 printedExpiryDate；沒看到填 null。',
         '   - 若是生肉、海鮮、生鮮蔬果，請依照片色澤評估 freshnessGroup (red_meat|poultry|salmon|seafood|leafy_green|produce)、freshnessScore (0-100整數) 與 freshnessNote (25字內色澤觀察)；非生鮮填 null。',
         '請只回傳純 JSON：{"isNonFood":false,"isExpiryLabelOnly":false,"name":"精確品牌口味品名","category":"packaged|produce|raw|cooked","shelf":"freezer|upper|lower|crisper","days":建議保存天數整數,"printedExpiryDate":"YYYY-MM-DD或null","unit":"瓶|盒|把|顆|包|片|個|杯|份","note":"25字內具體保存建議","freshnessGroup":"red_meat|poultry|salmon|seafood|leafy_green|produce或null","freshnessScore":0到100或null,"freshnessNote":"25字內色澤觀察或null"}',
       ].join('\n');
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
       for (const modelName of models) {
         try {
           const res = await fetch(buildGeminiEndpoint(modelName), {
@@ -2145,13 +2146,13 @@
               days: Math.max(1, Math.min(365, Number(p.days) || 5)),
               printedExpiryDate: validPrinted,
               unit: p.unit || '份',
-              note: p.note || '由 Gemini 2.5 Flash 多模態視覺模型自動判斷',
+              note: p.note || '由 Gemini 3.5 Flash-Lite 多模態視覺模型自動判斷',
               freshnessGroup: FRESHNESS_GROUP_META[p.freshnessGroup] ? p.freshnessGroup : (p.category === 'raw' ? 'red_meat' : null),
             },
             printedExpiryDate: validPrinted,
             geminiFreshness: typeof p.freshnessScore === 'number' ? { score: p.freshnessScore, note: p.freshnessNote || '' } : null,
             confidence: 98.8,
-            engine: modelName === 'gemini-2.5-flash' ? 'Gemini 2.5 Flash 開放辨識' : 'Gemini 2.0 Flash 開放辨識',
+            engine: modelName === 'gemini-2.5-flash' ? 'Gemini 3.5 Flash-Lite 開放辨識' : 'Gemini 2.0 Flash 開放辨識',
           };
         } catch (e) {
           continue;
@@ -2270,7 +2271,7 @@
         } catch (e) {}
       }
 
-      // 2. Optional Gemini 2.5 Flash Multimodal Vision (reads brand + flavor + printed expiry in 1 shot!)
+      // 2. Optional Gemini 3.5 Flash-Lite Multimodal Vision (reads brand + flavor + printed expiry in 1 shot!)
       const geminiRes = await tryGeminiVisionApi(ocrDataUrl || dataUrl, onStatus);
       if (geminiRes) return geminiRes;
 
@@ -2806,7 +2807,7 @@
             const useGemini = Boolean((localStorage.getItem('ai_fridge_gemini_key') || '').trim() || GEMINI_PROXY_URL);
             if (useGemini) {
               const base64 = dataUrl.split(',')[1];
-              const res = await fetch(buildGeminiEndpoint('gemini-2.5-flash'), {
+              const res = await fetch(buildGeminiEndpoint('gemini-3.5-flash-lite'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -3160,10 +3161,10 @@
       const modelLabel = CLIP_BUNDLE.model && CLIP_BUNDLE.model.includes('s2') ? 'MobileCLIP-S2' : 'MobileCLIP';
       $('catalog-total-num').textContent = foodNum;
       document.querySelectorAll('.js-food-count').forEach(el => { el.textContent = foodNum; });
-      $('engine-pill-text').textContent = hasKey ? 'Gemini 2.5 個人金鑰' : 'Gemini 2.5 雲端辨識';
+      $('engine-pill-text').textContent = hasKey ? 'Gemini 3.5 個人金鑰' : 'Gemini 3.5 雲端辨識';
       $('engine-detail-status').textContent = hasKey
-        ? `✓ 已啟用個人金鑰模式：Gemini 2.5 Flash（可辨識品牌/口味/印刷效期）＋ 內建 ${modelLabel} 備援`
-        : `✓ 已啟用免金鑰雲端中繼：Gemini 2.5 Flash 開放式辨識（所有家人免貼金鑰即可使用，離線自動切換 ${modelLabel} ${foodNum} 種食材）`;
+        ? `✓ 已啟用個人金鑰模式：Gemini 3.5 Flash-Lite（可辨識品牌/口味/印刷效期）＋ 內建 ${modelLabel} 備援`
+        : `✓ 已啟用免金鑰雲端中繼：Gemini 3.5 Flash-Lite 開放式辨識（所有家人免貼金鑰即可使用，離線自動切換 ${modelLabel} ${foodNum} 種食材）`;
     }
 
     (function renderSupportedCatalog() {
@@ -3773,7 +3774,7 @@
       $('btn-test-key').disabled = true;
       $('btn-test-key').textContent = '測試中...';
       try {
-        const res = await fetch(buildGeminiEndpoint('gemini-2.5-flash', val), {
+        const res = await fetch(buildGeminiEndpoint('gemini-3.5-flash-lite', val), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply OK' }] }] }),
@@ -3781,7 +3782,7 @@
         if (res.ok) {
           if (val) localStorage.setItem('ai_fridge_gemini_key', val);
           updateEngineDetail();
-          toast(val ? '✓ 個人 Gemini 2.5 Flash 金鑰連線成功！' : '✓ 雲端中繼 Gemini 2.5 Flash 連線成功！大家免貼金鑰都能精準辨識');
+          toast(val ? '✓ 個人 Gemini 3.5 Flash-Lite 金鑰連線成功！' : '✓ 雲端中繼 Gemini 3.5 Flash-Lite 連線成功！大家免貼金鑰都能精準辨識');
         } else {
           const errJson = await res.json().catch(() => ({}));
           toast('連線失敗：' + (errJson?.error?.message || `HTTP ${res.status}`));
