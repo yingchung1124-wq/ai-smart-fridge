@@ -2086,9 +2086,16 @@
       }
     }
 
+    const GEMINI_PROXY_URL = 'https://fridge-ai-proxy.yingchung1124.workers.dev/';
+    function buildGeminiEndpoint(modelName = 'gemini-2.5-flash', overrideKey = '') {
+      const key = (overrideKey || localStorage.getItem('ai_fridge_gemini_key') || '').trim();
+      if (key) {
+        return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+      }
+      return `${GEMINI_PROXY_URL}?model=${encodeURIComponent(modelName)}`;
+    }
+
     async function tryGeminiVisionApi(dataUrl, onStatus) {
-      const apiKey = (localStorage.getItem('ai_fridge_gemini_key') || '').trim();
-      if (!apiKey) return null;
       if (onStatus) onStatus('Gemini 2.5 Flash 多模態視覺正在辨識品牌、品項與有效期限...');
       const base64 = dataUrl.split(',')[1];
       const todayStr = dateOffset(0);
@@ -2106,7 +2113,7 @@
       const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
       for (const modelName of models) {
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          const res = await fetch(buildGeminiEndpoint(modelName), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -2322,8 +2329,47 @@
     /* =========================================================================
        4. APP STATE, INITIAL REAL PHOTO INVENTORY & HELPERS
        ========================================================================= */
-    const STORAGE_KEY = 'ai_fridge_autovision_v1_items';
-    const SAVED_KEY = 'ai_fridge_autovision_v1_saved';
+    const ROOM_ID_KEY = 'ai_fridge_room_id';
+    function sanitizeFridgeId(raw) {
+      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+      return cleaned || '';
+    }
+    function makeRandomFridgeId() {
+      const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+      let out = 'f-';
+      if (window.crypto && crypto.getRandomValues) {
+        const buf = new Uint8Array(6);
+        crypto.getRandomValues(buf);
+        for (let i = 0; i < buf.length; i++) out += chars[buf[i] % chars.length];
+      } else {
+        for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+    const ACTIVE_FRIDGE_ID = (() => {
+      try {
+        const urlCode = sanitizeFridgeId(new URLSearchParams(window.location.search).get('fridge'));
+        if (urlCode) {
+          localStorage.setItem(ROOM_ID_KEY, urlCode);
+          return urlCode;
+        }
+        const savedCode = sanitizeFridgeId(localStorage.getItem(ROOM_ID_KEY));
+        const finalCode = savedCode || makeRandomFridgeId();
+        localStorage.setItem(ROOM_ID_KEY, finalCode);
+        if (window.location.protocol.startsWith('http') && !window.location.hostname.endsWith('.invalid')) {
+          const u = new URL(window.location.href);
+          u.searchParams.set('fridge', finalCode);
+          history.replaceState(null, '', u.toString());
+        }
+        return finalCode;
+      } catch {
+        return makeRandomFridgeId();
+      }
+    })();
+    window.__ACTIVE_FRIDGE_ID = ACTIVE_FRIDGE_ID;
+
+    const STORAGE_KEY = `ai_fridge_autovision_v1_items__${ACTIVE_FRIDGE_ID}`;
+    const SAVED_KEY = `ai_fridge_autovision_v1_saved__${ACTIVE_FRIDGE_ID}`;
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -2757,10 +2803,10 @@
           $('scan-progress-text').textContent = '正在讀取包裝印刷有效日期...';
           try {
             let detectedDate = null;
-            const apiKey = (localStorage.getItem('ai_fridge_gemini_key') || '').trim();
-            if (apiKey) {
+            const useGemini = Boolean((localStorage.getItem('ai_fridge_gemini_key') || '').trim() || GEMINI_PROXY_URL);
+            if (useGemini) {
               const base64 = dataUrl.split(',')[1];
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              const res = await fetch(buildGeminiEndpoint('gemini-2.5-flash'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -3076,13 +3122,28 @@
       }
     }
 
+    function withFridgeParam(rawUrl) {
+      const fallback = 'https://yingchung1124-wq.github.io/ai-smart-fridge/';
+      const trimmed = (rawUrl || '').trim() || fallback;
+      try {
+        const u = new URL(trimmed);
+        if (!u.searchParams.get('fridge')) {
+          u.searchParams.set('fridge', ACTIVE_FRIDGE_ID);
+        }
+        return u.toString();
+      } catch {
+        return `${fallback}?fridge=${encodeURIComponent(ACTIVE_FRIDGE_ID)}`;
+      }
+    }
     function renderQR() {
       const inp = $('qr-url-input');
       if (!inp.value) {
         const href = window.location.href;
-        inp.value = (href.startsWith('http') && !href.includes('localhost')) ? href : 'https://yingchung1124-wq.github.io/ai-smart-fridge/';
+        const isLive = href.startsWith('http') && !href.includes('localhost') && !href.includes('.invalid');
+        const base = isLive ? href.split('?')[0] : 'https://yingchung1124-wq.github.io/ai-smart-fridge/';
+        inp.value = withFridgeParam(base);
       }
-      const url = inp.value.trim() || 'https://yingchung1124-wq.github.io/ai-smart-fridge/';
+      const url = withFridgeParam(inp.value);
       $('sticker-title-preview').textContent = $('qr-title-input').value.trim() || 'AI 智慧冰箱｜拍照自動識別';
       $('sticker-sub-preview').textContent = $('qr-sub-input').value.trim() || '手機掃碼拍照自動辨識入庫';
       $('qr-url-caption').textContent = url;
@@ -3099,10 +3160,10 @@
       const modelLabel = CLIP_BUNDLE.model && CLIP_BUNDLE.model.includes('s2') ? 'MobileCLIP-S2' : 'MobileCLIP';
       $('catalog-total-num').textContent = foodNum;
       document.querySelectorAll('.js-food-count').forEach(el => { el.textContent = foodNum; });
-      $('engine-pill-text').textContent = hasKey ? 'Gemini 2.5 開放辨識' : `${modelLabel} 就緒`;
+      $('engine-pill-text').textContent = hasKey ? 'Gemini 2.5 個人金鑰' : 'Gemini 2.5 雲端辨識';
       $('engine-detail-status').textContent = hasKey
-        ? `✓ 已啟用開放式無上限模式：Gemini 2.5 Flash（可辨識品牌/口味/印刷效期）＋ 內建 ${modelLabel} 備援`
-        : `目前運作引擎：${modelLabel} 訓練強化版（${foodNum} 種食材${trainedImgs ? `、已用 ${trainedImgs.toLocaleString()} 張實拍照片訓練` : ''}＋CIELAB 高靈敏微色差分析${customNum ? `＋您已教會 ${customNum} 項記憶` : ''}）`;
+        ? `✓ 已啟用個人金鑰模式：Gemini 2.5 Flash（可辨識品牌/口味/印刷效期）＋ 內建 ${modelLabel} 備援`
+        : `✓ 已啟用免金鑰雲端中繼：Gemini 2.5 Flash 開放式辨識（所有家人免貼金鑰即可使用，離線自動切換 ${modelLabel} ${foodNum} 種食材）`;
     }
 
     (function renderSupportedCatalog() {
@@ -3709,19 +3770,18 @@
     });
     $('btn-test-key').addEventListener('click', async () => {
       const val = $('gemini-key-input').value.trim() || (localStorage.getItem('ai_fridge_gemini_key') || '').trim();
-      if (!val) { toast('請先貼上 Gemini API Key 再測試連線'); return; }
       $('btn-test-key').disabled = true;
       $('btn-test-key').textContent = '測試中...';
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(val)}`, {
+        const res = await fetch(buildGeminiEndpoint('gemini-2.5-flash', val), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply OK' }] }] }),
         });
         if (res.ok) {
-          localStorage.setItem('ai_fridge_gemini_key', val);
+          if (val) localStorage.setItem('ai_fridge_gemini_key', val);
           updateEngineDetail();
-          toast('✓ Gemini 2.5 Flash 連線成功！已啟用開放式無上限辨識');
+          toast(val ? '✓ 個人 Gemini 2.5 Flash 金鑰連線成功！' : '✓ 雲端中繼 Gemini 2.5 Flash 連線成功！大家免貼金鑰都能精準辨識');
         } else {
           const errJson = await res.json().catch(() => ({}));
           toast('連線失敗：' + (errJson?.error?.message || `HTTP ${res.status}`));
@@ -4059,16 +4119,8 @@
       if (dotEl && color) dotEl.style.background = color;
     };
 
-    // Determine fridge room from URL ?fridge=xxx, defaulting to 'default'
-    const fridgeId = (() => {
-      try {
-        const p = new URLSearchParams(window.location.search).get('fridge');
-        const cleaned = String(p || 'default').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
-        return cleaned || 'default';
-      } catch {
-        return 'default';
-      }
-    })();
+    // Use the auto-assigned or QR-scanned fridge room ID
+    const fridgeId = String(window.__ACTIVE_FRIDGE_ID || 'default');
 
     const sanitizeForFirestore = (it) => {
       const copy = {};
